@@ -103,13 +103,14 @@ try {
   // The other eleven languages, each at /<code>/ (D6, D1a; site/src/build.py LANGS, site/src/check.mjs compares).
   var LANGS = 'ro|pl|bg|hu|lt|lv';
   // Phones: the one-column layout (landing.css). The home page opens on Log in / Create account
-  // there. The Transporters buttons go to the driver app's store page instead of /join on phones
-  // and on touch screens too short for the one-column layout (a big phone turned sideways).
+  // there. The Transporters buttons keep /join (Join Transporters) everywhere; with DRIVER_APP.phones
+  // on, phones and touch screens too short for the one-column layout (a big phone turned sideways)
+  // go to the Car2Door Pro app's store page instead.
   var PHONE = window.matchMedia('(max-width: 860px)');
   var HANDHELD = window.matchMedia('(max-width: 860px), (pointer: coarse) and (max-height: 500px)');
   var DRIVER_APP = {
-    live: false,  // false: every button keeps /join (Join Transporters). True once both store pages are public
-    ios: '',                                                                 // iPhone and iPad: the App Store page once it exists
+    phones: false, // sending phones past Join, straight to the store, is Martin's decision (B3-01)
+    ios: 'https://apps.apple.com/app/id6826483508',                          // both pages: STORES in site/src/build.py
     android: 'https://play.google.com/store/apps/details?id=eu.car2door.driver'
   };
   var d = document, root = d.documentElement;
@@ -1225,12 +1226,12 @@ try {
   function TAB_ORDER(h) { return h.indexOf('#trips') === 0 ? 1 : h.indexOf('#login') === 0 ? 2 : 3; }
 
   // The Car2Door Pro app's store buttons (Join Transporters once sent; the home page's own are in
-  // site/src/site-template.html): "coming soon" until both store pages are public (DRIVER_APP.live).
+  // site/src/site-template.html).
   function driverBadges(ios, play) {
     var mark = '<span class="dmark" aria-hidden="true"><svg><use href="#mark"/></svg></span>';
     var one = function (small, store, url) {
       var inner = mark + '<span><small>' + esc(small) + '</small>' + store + '</span>';
-      return DRIVER_APP.live ? '<a class="dstore" href="' + esc(url) + '" rel="noopener">' + inner + '</a>' : '<span class="dstore">' + inner + '</span>';
+      return '<a class="dstore" href="' + esc(url) + '" rel="noopener">' + inner + '</a>';
     };
     return '<div class="dstores">' + one(ios, 'App Store', DRIVER_APP.ios) + one(play, 'Google Play', DRIVER_APP.android) + '</div>';
   }
@@ -1913,7 +1914,7 @@ try {
   // two-column layout and other phones keep the Join Transporters form). iPads asking for the
   // desktop site say Macintosh, but have a touch screen.
   function driverStore() {
-    if (!DRIVER_APP.live || !HANDHELD.matches) return '';
+    if (!DRIVER_APP.phones || !HANDHELD.matches) return '';
     var ua = navigator.userAgent || '';
     if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return DRIVER_APP.ios;
     if (/Android/.test(ua)) return DRIVER_APP.android;
@@ -1946,7 +1947,9 @@ try {
   // before), and a browser that keeps nothing (the card would
   // come back on every page). A visitor with a choice who isn't asked (signed in, or later in the
   // visit) and comes to an English page from outside the site (typed car2door.eu, an unprefixed
-  // link) gets that page in their language; a /xx/ address stays as it is.
+  // link) gets that page in their language; a /xx/ address stays as it is. The German, Dutch and
+  // French pages (D62: privacy, cookies, "Is this booking real?") are neither covered nor left: the
+  // card has none of those languages to offer, so the visitor is asked at another page's next load.
   var LANG_KEY = 'car2door.language';
   var LANG_ASKED = 'car2door.language-asked';
   var LANG_CODES = ['en'].concat(LANGS.split('|'));
@@ -2004,6 +2007,7 @@ try {
   // o: { app, signedIn, invite (an invite link, which
   // comes through 404.html: a new visit, though the address it came from is the site's) }.
   function langGate(o) {
+    if (LANG_CODES.indexOf(root.lang) < 0) return;
     var here = root.lang, kept = keptLang(), hrefs = {}, outside = o.invite || !fromSite();
     var links = $$('.top .lang .menu a[hreflang]').filter(function (a) { return LANG_CODES.indexOf(a.getAttribute('hreflang')) >= 0; });
     links.forEach(function (a) { hrefs[a.getAttribute('hreflang')] = a.href; });

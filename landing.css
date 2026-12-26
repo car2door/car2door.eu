@@ -84,7 +84,7 @@ h1 { font-size: clamp(40px, 7vw, 64px); margin: 0 0 18px; letter-spacing: -0.035
 .hero .lead span { display: block; } /* the closing sentence, on a line of its own */
 .hero .note { color: var(--muted); }
 .stores { display: flex; flex-wrap: wrap; gap: 12px; }
-.store { display: inline-flex; align-items: center; gap: 10px; background: rgba(255, 255, 255, .92); color: #0F172A; border-radius: 12px; padding: 8px 16px 8px 12px; font-weight: 700; font-size: 18px; line-height: 1.1; opacity: 0.92; cursor: default; }
+.store { display: inline-flex; align-items: center; gap: 10px; background: rgba(255, 255, 255, .92); color: #0F172A; border-radius: 12px; padding: 8px 16px 8px 12px; font-weight: 700; font-size: 18px; line-height: 1.1; text-decoration: none; opacity: 0.92; }
 .store svg { width: 26px; height: 26px; }
 .store small { display: block; font-weight: 500; font-size: 11px; opacity: 0.8; }
 /* Glass cards over the night map: Book your transport and Your account share one spot (.deck)
