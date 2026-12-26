@@ -29,6 +29,9 @@ section.wrap { padding-top: 72px; }
 .sub { color: var(--muted); margin: 0 0 28px; }
 .note { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Skip to content: the first stop of the keyboard on every page, seen only while it has the focus. */
+.skip { position: absolute; z-index: 1; left: 12px; top: -80px; background: #fff; color: var(--ink, #0E1726); font-weight: 700; font-size: 15px; line-height: 44px; padding: 0 18px; border-radius: 12px; text-decoration: none; }
+.skip:focus { top: 10px; outline: 3px solid var(--primary); outline-offset: 2px; }
 /* Headings the router focuses after a page change (site.js): no ring, they aren't controls. */
 h1[tabindex="-1"]:focus, .page[tabindex="-1"]:focus { outline: none; }
 
@@ -87,19 +90,11 @@ h1 { font-size: clamp(40px, 7vw, 64px); margin: 0 0 18px; letter-spacing: -0.035
 .store { display: inline-flex; align-items: center; gap: 10px; background: rgba(255, 255, 255, .92); color: #0F172A; border-radius: 12px; padding: 8px 16px 8px 12px; font-weight: 700; font-size: 18px; line-height: 1.1; text-decoration: none; opacity: 0.92; }
 .store svg { width: 26px; height: 26px; }
 .store small { display: block; font-weight: 500; font-size: 11px; opacity: 0.8; }
-/* Glass cards over the night map: Book your transport and Your account share one spot (.deck)
-   and one look: header row with the logo, segmented control, fields, big button. */
+/* Glass cards over the night map: Book your transport, the panel and the pages' cards share one look:
+   header row with the logo, fields, big button. */
 .deck { display: grid; position: relative; }
 .deck > .card { grid-area: 1 / 1; }
-.deck.sliding { clip-path: inset(-200px 0 -200px 0); }
 .off { visibility: hidden; }
-/* Phones before signing in (site.js): the account card stands alone in the spot, as tall as
-   the step it shows, with no back arrow (there is nothing behind it). When its height changes
-   (another step, or Book your trip taking over) it eases to the new one as they slide; a step
-   coming in shows down to the edge of the growing box (the cards clip their own content). */
-.deck.solo > .book.off, .deck.solo .pane.off { display: none; }
-.panes.fitting { clip-path: inset(-40px -100vw 0); }
-.acct.gate .back-btn { display: none; }
 .card { color: #fff; background: var(--glass); border: 1px solid rgba(255, 255, 255, .16); border-radius: 26px; overflow: hidden; backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .12); color-scheme: dark; }
 .card-head { display: flex; align-items: center; gap: 12px; padding: 18px 22px; background: rgba(255, 255, 255, .05); border-bottom: 1px solid rgba(255, 255, 255, .1); }
 .card-head .logo { width: 38px; height: 38px; border-radius: 12px; }
@@ -120,23 +115,6 @@ h1 { font-size: clamp(40px, 7vw, 64px); margin: 0 0 18px; letter-spacing: -0.035
 .hero-grid:has(.book.framed) { align-items: start; }
 .book.framed .bk-frame { display: block; width: 100%; height: 560px; border: 0; background: transparent; transition: height .46s cubic-bezier(.22, .8, .24, 1); }
 @media (prefers-reduced-motion: reduce) { .book.framed .bk-frame { transition: none; } }
-/* Segmented control: a white pill slides under the chosen side. */
-.kinds { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: var(--tint); border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; padding: 4px; }
-.kinds::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 11px; background: rgba(255, 255, 255, .94); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .38s cubic-bezier(.22, .8, .24, 1); }
-.book.is-live .kinds, .kinds:has(label:last-child input:checked) { --i: 1; }
-.kinds label { position: relative; z-index: 1; }
-.kinds input { position: absolute; opacity: 0; pointer-events: none; }
-.kinds span { display: block; text-align: center; padding: 8px; border-radius: 11px; font-weight: 700; font-size: 15px; color: var(--soft); cursor: pointer; transition: color .2s; }
-.kinds input:checked + span { color: #0F172A; }
-.kinds input:focus-visible + span { outline: 2px solid var(--sky); }
-.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.stepper { display: grid; grid-template-columns: 40px 1fr 40px; background: var(--field); border: 1.5px solid rgba(255, 255, 255, .14); border-radius: 12px; overflow: hidden; }
-.stepper button { border: 0; background: transparent; color: #fff; font-size: 22px; font-weight: 700; cursor: pointer; }
-.stepper button:hover { background: rgba(255, 255, 255, .14); }
-.card .stepper input { text-align: center; background: transparent; border: 0; padding: 10px 0; -moz-appearance: textfield; }
-.card .stepper input:focus { background: transparent; }
-.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.bags-note { margin: -6px 0 0; color: var(--muted); font-size: 13px; }
 .book-foot { padding: 14px 22px 20px; }
 .card .btn.big { width: 100%; border: 0; cursor: pointer; font: inherit; font-weight: 800; font-size: 18px; text-align: center; box-shadow: 0 10px 30px -8px rgba(255, 106, 19, .7); transition: background .15s, opacity .15s; }
 .card .btn.big:hover { background: var(--primary-dark); }
@@ -148,163 +126,40 @@ h1 { font-size: clamp(40px, 7vw, 64px); margin: 0 0 18px; letter-spacing: -0.035
 .book-foot p { margin: 10px 0 0; color: var(--soft); font-size: 13px; line-height: 1.45; text-align: center; }
 
 .book h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.legs { display: grid; gap: 8px; }
-.leg { position: relative; display: grid; grid-template-columns: 14px 1fr; gap: 10px; align-items: start; }
-.leg .start, .leg .ring { justify-self: center; margin-top: 7px; border-radius: 50%; }
-.leg .start { width: 10px; height: 10px; background: var(--sky); box-shadow: 0 0 10px var(--sky); }
-.leg .ring { width: 8px; height: 8px; margin-top: 8px; border: 3px solid var(--amber); box-shadow: 0 0 10px var(--amber); box-sizing: content-box; }
-.leg:first-child::after { content: ""; position: absolute; left: 6px; top: 22px; bottom: -6px; border-left: 2px dotted rgba(255, 255, 255, .45); }
-.leg p { margin: 0; min-width: 0; line-height: 1.35; }
-.leg b { display: block; font-size: 17px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.leg p span { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.leg p span:empty { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
-/* A transport's facts in My transports (site.js drawTrip). */
-.done-sum { margin: 0; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); }
-.done-sum div { display: flex; justify-content: space-between; gap: 14px; padding: 9px 14px; }
-.done-sum div + div { border-top: 1px solid rgba(255, 255, 255, .08); }
-.done-sum dt { color: var(--muted); font-size: 14px; }
-.done-sum dd { margin: 0; font-weight: 700; font-size: 15px; color: #fff; text-align: right; overflow-wrap: anywhere; }
 
-/* Your account: Log in on the left, Create account on the right, then Google and Apple,
-   then email. Its steps share one cell and slide sideways (site.js). */
+/* The panel's card (site.js Account()): its views share one cell and slide sideways. */
 .acct { display: flex; flex-direction: column; outline: none; }
 .back-btn { width: 36px; height: 36px; margin: -2px -2px -2px -8px; border-radius: 11px; border: 0; background: transparent; color: var(--soft); display: grid; place-items: center; cursor: pointer; flex: none; transition: background .15s, color .15s; }
 .back-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .back-btn:focus-visible { outline: 2px solid var(--sky); }
 .back-btn svg { width: 24px; height: 24px; }
-/* Spacing kept tight enough that the card is no taller than Book your trip in any language,
-   so the shared spot (.deck) doesn't grow when it slides in. */
-.acct-body { padding: 18px 22px 2px; display: grid; gap: 14px; align-content: start; flex: 1; }
-.acct[data-tab="create"] .tabs { --i: 1; }
-.acct.is-me .tabs, .acct.is-me .acct-legal { display: none; }
-.acct.is-me .acct-body { align-content: stretch; } /* Your account sits in the middle (its pane centres it); My trips fills it */
+.acct-body { padding: 18px 22px 2px; display: grid; gap: 14px; align-content: stretch; flex: 1; }
 .panes { display: grid; position: relative; }
 .pane { grid-area: 1 / 1; display: grid; gap: 12px; align-content: start; }
-.sso { display: grid; gap: 10px; }
-.sso-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 50px; padding: 0 52px; border-radius: 14px; font: inherit; font-size: 16.5px; font-weight: 700; letter-spacing: -0.005em; cursor: pointer; transition: background .15s, transform .1s, opacity .15s; }
-.sso-btn svg { position: absolute; left: 18px; top: 50%; width: 22px; height: 22px; margin-top: -11px; }
-.sso-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sso-btn:active { transform: scale(.985); }
-.sso-btn:disabled { opacity: .775; cursor: default; }
-.sso-btn:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
-.sso-btn.google { background: #fff; color: #1F1F1F; border: 1px solid #fff; }
-.sso-btn.google:hover { background: #F1F3F4; }
-.sso-btn.apple { background: #000; color: #fff; border: 1px solid rgba(255, 255, 255, .3); }
-.sso-btn.apple:hover { background: #111; }
-.sso-btn.apple svg { width: 21px; height: 21px; margin-top: -12px; }
-.or { display: flex; align-items: center; gap: 14px; margin: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
-.or::before, .or::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, .14); }
-.em, .cd { display: grid; gap: 10px; }
 .acct .btn.big { padding: 13px 20px; font-size: 17px; }
 .acct .btn.big.go { margin-top: 2px; }
-.hint { margin: 0; color: var(--muted); font-size: 13.5px; text-align: center; }
-.msg { margin: -2px 0 0; color: #FFB4A8; font-size: 14px; font-weight: 600; line-height: 1.45; }
-.msg:empty { display: none; }
-.msg.ok { color: #9BE3B5; }
-.link { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 14.5px; font-weight: 700; color: var(--sky); cursor: pointer; }
-.link:hover { color: #fff; }
-.link:disabled { color: var(--faint); cursor: default; }
-.msg .link { padding: 0; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
-.code-head { display: flex; gap: 14px; align-items: center; margin-bottom: 4px; }
-.code-head .mail { width: 48px; height: 48px; border-radius: 15px; flex: none; display: grid; place-items: center; color: var(--sky-text); background: var(--sky-soft); border: 1px solid rgba(255, 138, 69, .28); }
-.code-head .mail svg { width: 26px; height: 26px; }
-.code-head h3 { margin: 0 0 2px; font-size: 20px; }
-.code-head p { margin: 0; color: var(--soft); font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
-.code-head b { color: #fff; }
-.card .code-in { font-size: 26px; font-weight: 700; letter-spacing: .42em; text-align: center; padding: 11px 12px 11px calc(12px + .42em); font-variant-numeric: tabular-nums; }
-.card .code-in::placeholder { letter-spacing: .42em; color: rgba(226, 232, 240, .475); }
-.code-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.acct-legal { margin: 0; padding: 12px 26px 18px; color: var(--muted); font-size: 12.5px; line-height: 1.5; text-align: center; }
-.acct-legal a { color: var(--soft); }
-.acct-legal a:hover { color: #fff; }
-.me-ava { position: relative; }
-.ava.big { width: 76px; height: 76px; border-radius: 26px; background: linear-gradient(var(--primary), var(--primary-dark)); color: var(--on-primary); display: grid; place-items: center; font-size: 32px; font-weight: 800; box-shadow: 0 14px 32px -10px rgba(255, 106, 19, .8); }
-.me-ava .ok { position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; border-radius: 50%; background: #12A150; border: 3px solid #0F1A33; display: none; place-items: center; }
-.me-ava .ok::after { content: "✓"; color: #fff; font-size: 13px; font-weight: 800; font-style: normal; }
-.acct.fresh .me-ava .ok { display: grid; animation: pop .45s cubic-bezier(.3, 1.6, .5, 1); }
-.me-hi { display: none; margin: 0; font-size: 15px; font-weight: 800; color: #9BE3B5; }
-.acct.fresh .me-hi { display: block; }
-.me-name { font-size: 20px; font-weight: 800; color: #fff; overflow-wrap: anywhere; }
-.me-mail { color: var(--soft); font-size: 14.5px; overflow-wrap: anywhere; }
 .btn.ghost { background: transparent; border: 1.5px solid rgba(255, 255, 255, .2); color: #fff !important; font: inherit; font-weight: 700; font-size: 16px; padding: 12px 20px; border-radius: 16px; cursor: pointer; margin-top: 6px; }
 .btn.ghost:hover { background: rgba(255, 255, 255, .08); }
-@keyframes pop { from { transform: scale(.3); opacity: 0; } }
 
-/* My trips and one trip (site.js): views of the account card once signed in. They scroll inside
-   the card, which keeps the size of the spot it shares with Book your trip (the panes are taken
-   out of the flow and cover the card's body, edge to edge). */
+/* A view: taken out of the flow, it covers the card's body edge to edge and scrolls inside it. */
 .acct .pane.tv { position: absolute; top: -18px; bottom: -2px; left: -22px; right: -22px; gap: 10px; padding: 16px 22px 22px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .22) transparent;
   /* what scrolls fades at the edges (at either end only the padding is under the fade) */
   -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 16px), transparent); }
 .acct .pane.tv:has(> .tempty, > .tload) { align-content: center; }
-.tsec { margin: 6px 0 -2px; font-size: 13.5px; font-weight: 800; letter-spacing: 0; color: var(--muted); }
-.tsec:first-child { margin-top: 0; }
-.trow { position: relative; display: grid; gap: 7px; padding: 13px 44px 13px 15px; border-radius: 16px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); color: #fff; text-decoration: none; transition: background .15s, border-color .15s; }
-.trow:hover { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); }
-.trow:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
-.trow-top, .t-top { display: flex; flex-wrap: wrap; gap: 6px; }
-.trow-route { font-size: 17px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.trow-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--soft); font-size: 14px; line-height: 1.35; }
-.trow-foot b { color: #fff; font-size: 16.5px; font-weight: 800; white-space: nowrap; }
-.trow .go-ic { position: absolute; right: 13px; top: 50%; width: 22px; height: 22px; margin-top: -11px; color: var(--muted); transform: scaleX(-1); }
-.trow .go-ic svg { display: block; width: 100%; height: 100%; }
-.trow:hover .go-ic { color: #fff; }
-/* Status, as the app colours it: finding a transporter amber, assigned to on the road blue, completed green. */
-.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; line-height: 1.35; background: rgba(255, 255, 255, .1); color: var(--soft); }
-.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.badge.blue { background: var(--sky-soft); color: var(--sky-text); }
-.badge.amber { background: var(--amber-soft); color: var(--amber-text); }
-.badge.green { background: rgba(18, 161, 80, .22); color: #8BE0AE; }
-.badge.live { background: rgba(255, 90, 90, .18); color: #FFA8A8; }
 .tload { display: grid; place-items: center; min-height: 160px; }
 .tload .spin { width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .18); border-top-color: var(--sky); animation: spin .8s linear infinite; }
 .tempty { display: grid; justify-items: center; gap: 8px; padding: 8px 2px; text-align: center; }
-.tempty-ic { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; margin-bottom: 4px; color: var(--sky-text); background: var(--sky-soft); border: 1px solid rgba(255, 138, 69, .28); }
-.tempty-ic svg { width: 28px; height: 28px; }
 .tempty h3 { margin: 0; font-size: 20px; }
 .tempty p { margin: 0 0 6px; max-width: 32ch; color: var(--soft); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
 .tv .btn { width: 100%; margin: 0; text-align: center; }
 .tv .btn:disabled { opacity: .74; cursor: default; }
-/* One trip: the route in full, what was booked and paid, then what happens next. */
-.tv .leg b, .tv .leg p span { white-space: normal; overflow-wrap: anywhere; }
-.done-sum .wide { flex-direction: column; gap: 2px; }
-.done-sum .wide dd { text-align: left; font-weight: 600; }
-.t-note { margin: 0; padding: 11px 14px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); color: var(--soft); font-size: 14.5px; line-height: 1.45; text-wrap: pretty; }
-.t-note.amber { background: var(--amber-soft); border-color: rgba(255, 176, 32, .3); color: #FFE2A8; }
-.t-sec { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); }
-.t-sec h3 { margin: 0; font-size: 13.5px; font-weight: 800; letter-spacing: 0; color: var(--muted); }
-.t-sec p { margin: 0; color: var(--soft); font-size: 14.5px; line-height: 1.45; text-wrap: pretty; }
-.t-person { display: flex; align-items: center; gap: 12px; }
-.t-person .ava { width: 46px; height: 46px; border-radius: 15px; flex: none; display: grid; place-items: center; background: linear-gradient(var(--primary), var(--primary-dark)); color: var(--on-primary); font-size: 19px; font-weight: 800; }
-.t-person p { display: grid; gap: 1px; min-width: 0; }
-.t-person b { color: #fff; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
-.t-person p span { color: var(--soft); font-size: 14px; }
-.t-sec .t-van { color: #fff; font-weight: 600; }
-.t-sec .t-call { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: center; }
-.t-call svg { width: 20px; height: 20px; flex: none; }
-.t-call span { min-width: 0; overflow-wrap: anywhere; }
-.t-digits { display: block; padding-left: .3em; text-align: center; font-size: 40px; font-weight: 800; letter-spacing: .3em; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
 .card textarea { display: block; width: 100%; min-height: 96px; resize: vertical; font: inherit; font-size: 16px; line-height: 1.45; color: #fff; background: var(--field); border: 1.5px solid rgba(255, 255, 255, .14); border-radius: 12px; padding: 10px 12px; transition: border-color .15s, background .15s; }
 .card textarea::placeholder { color: rgba(226, 232, 240, .66); }
 .card textarea:focus { outline: none; border-color: var(--sky); background: rgba(255, 255, 255, .16); }
-.t-file { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05); color: #fff; font: inherit; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer; transition: background .15s; }
-.t-file:hover { background: rgba(255, 255, 255, .1); }
-.t-file:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
-.t-file svg { width: 20px; height: 20px; flex: none; color: var(--sky-text); }
-.t-file span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.t-file b { white-space: nowrap; }
-.t-cancel { display: grid; gap: 10px; margin-top: 2px; }
-.t-cancel p { margin: 0; color: #fff; font-weight: 700; text-align: center; text-wrap: pretty; }
-.t-cancel .t-cx { display: block; margin: 0; color: var(--soft); font-size: 14px; font-weight: 400; line-height: 1.45; text-align: center; text-wrap: pretty; }
-.t-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.btn.danger { border: 0; background: #E5484D; color: #fff !important; font: inherit; font-weight: 800; font-size: 16px; padding: 12px 16px; border-radius: 16px; cursor: pointer; }
-.btn.danger:hover { background: #CC3339; }
-.btn.ghost.danger { background: transparent; border: 1.5px solid rgba(255, 155, 138, .45); color: #FFB4A8 !important; }
-.btn.ghost.danger:hover { background: rgba(255, 120, 100, .1); }
-.tv .btn.ghost, .tv .btn.danger { padding: 12px 14px; }
+.tv .btn.ghost { padding: 12px 14px; }
 
-/* The panel (site.js): the account card in a frame over the page, like a screen of the client
+/* The panel (site.js): its card in a frame over the page, like a screen of the client
    app. Computers: on the right, between the header and the app's menu, the page dimmed behind
    it. Phones: the whole screen under the header, the menu floating over its bottom. Nearly
    solid, so it stands out from the map (the app's night-map cards). */
@@ -317,8 +172,7 @@ h1 { font-size: clamp(40px, 7vw, 64px); margin: 0 0 18px; letter-spacing: -0.035
 .sheet .acct h2:focus { outline: none; }
 .sheet .acct .back-btn { display: none; }
 .sheet .acct.has-up .back-btn { display: grid; }
-.sheet .acct-body { min-height: 0; overflow-y: auto; }
-.sheet .acct.is-me .acct-body { overflow: visible; grid-template-rows: minmax(0, 1fr); }
+.sheet .acct-body { min-height: 0; overflow: visible; grid-template-rows: minmax(0, 1fr); }
 .x-btn { display: none; width: 38px; height: 38px; margin: -4px -6px -4px auto; border-radius: 12px; border: 0; background: rgba(255, 255, 255, .08); color: var(--soft); place-items: center; cursor: pointer; flex: none; transition: background .15s, color .15s; }
 .x-btn:hover { background: rgba(255, 255, 255, .14); color: #fff; }
 .x-btn:focus-visible { outline: 2px solid var(--sky); }
@@ -356,20 +210,7 @@ h1 { font-size: clamp(40px, 7vw, 64px); margin: 0 0 18px; letter-spacing: -0.035
 html.app-view .top nav { display: none; }
 @media (max-width: 860px) { body:has(.sheet input:focus, .sheet textarea:focus, #page input:focus, #page textarea:focus) .tabbar { display: none; } } /* the keyboard is up */
 
-/* Profile (signed in), as in the app: who you are, three tiles, then menus of rows. */
-.pf-head { display: flex; align-items: center; gap: 14px; }
-.pf-head .ava.big { width: 64px; height: 64px; border-radius: 23px 9px 23px 9px; font-size: 26px; }
-.pf-who { display: grid; gap: 4px; min-width: 0; }
-.pf-who .me-mail { justify-self: start; max-width: 100%; padding: 4px 10px; border-radius: 10px; background: rgba(255, 255, 255, .1); color: var(--text); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-who .me-mail:empty { display: none; }
-.pf-more { display: grid; gap: 14px; }
-.pf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.pf-tile { display: grid; justify-items: center; gap: 6px; padding: 16px 4px; border-radius: 22px 8px 22px 8px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); color: #fff; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; transition: background .15s; }
-.pf-tile:hover { background: rgba(255, 255, 255, .1); }
-.pf-tile:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
-.pf-tile svg { width: 24px; height: 24px; }
-.pf-tile span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-sec { margin: 6px 0 -6px 2px; font-size: 17px; font-weight: 800; color: #fff; letter-spacing: -0.01em; }
+/* A menu of rows, as in the app: the panel's languages. */
 .mlist { display: grid; grid-template-columns: minmax(0, 1fr); border-radius: 24px 8px 24px 8px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); overflow: hidden; }
 .mi { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; border: 0; background: none; color: #fff; font: inherit; font-size: 16px; text-align: left; text-decoration: none; cursor: pointer; transition: background .15s; }
 .mi:hover { background: rgba(255, 255, 255, .06); }
@@ -385,31 +226,9 @@ html.app-view .top nav { display: none; }
 .mi-v > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mi-v:empty { display: none; }
 .mi-v svg { width: 20px; height: 20px; color: var(--sky-text); }
-.mi-go { width: 16px; height: 16px; flex: none; color: var(--faint); }
-.mi-go svg { display: block; width: 100%; height: 100%; }
-.mi.red { color: #FF6B6F; }
-.mi.red .mi-ic { background: rgba(255, 107, 111, .16); color: #FF6B6F; }
 .mi.on { background: var(--sky-soft); }
-/* Profile's steps: a form, the invoices, the invite code, the question before deleting. */
-.pn-form { display: grid; gap: 12px; }
-.pn-form[hidden] { display: none; }
-.pn-form input:disabled { opacity: .7; }
-/* Report content (#report): the reason as two choices, and the thank-you once sent. */
-.rep-why { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.rep-why legend { padding: 0; margin-bottom: 2px; }
-.rep .consent { margin-top: 0; }
-.rep-done { display: grid; gap: 14px; }
-.rep-done[hidden] { display: none; }
-.pn-form .pf-sec { margin: 8px 0 -4px 2px; }
 .pn-note { margin: 0; color: var(--soft); font-size: 14.5px; line-height: 1.45; text-wrap: pretty; }
 .pn-note a { color: var(--sky); }
-.card .pn-code { text-transform: uppercase; letter-spacing: .2em; font-weight: 700; }
-.t-file small { display: block; margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
-.pn-del { display: grid; justify-items: center; gap: 8px; padding-top: 6px; text-align: center; }
-.pn-del h3 { margin: 4px 0 0; font-size: 20px; }
-.pn-del p { margin: 0; color: var(--soft); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
-.pn-del .tempty-ic { color: #FF9B8A; background: rgba(255, 107, 111, .14); border-color: rgba(255, 107, 111, .3); }
-.tv .t-two .btn { width: auto; margin: 0; display: grid; place-items: center; text-align: center; }
 /* Help: the home page's questions. */
 .pn-faq { display: grid; gap: 8px; }
 .pn-faq details { padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); }
@@ -429,9 +248,6 @@ html.app-view .top nav { display: none; }
 .acct .pane[data-pane="join"] .opts.grid .opt { padding: 13px 12px; gap: 10px; }
 .acct .pane[data-pane="join"] .opts.grid .opt b { font-size: 15px; overflow-wrap: anywhere; }
 .acct .pane[data-pane="join"] .opts.grid .tick { display: none; }
-/* The welcome on a phone in the home page's spot (before Book your trip comes): the head alone. */
-.deck .acct .pane.tv[data-pane="me"] { position: static; padding: 6px 0 18px; overflow: visible; -webkit-mask-image: none; mask-image: none; align-content: center; }
-.deck .acct .pf-more { display: none; }
 
 /* Sections below the hero: dark glass panels over the map. */
 .steps, .vans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -440,7 +256,6 @@ html.app-view .top nav { display: none; }
 .num { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--sky-soft); color: var(--sky-text); font-weight: 800; margin-bottom: 16px; }
 .band { margin-top: 72px; background: linear-gradient(rgba(5, 11, 24, .51), rgba(5, 11, 24, .66)); border-block: 1px solid var(--line-soft); padding: 64px 0; }
 .band .tile { background: var(--tint-low); }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; }
 .tag { display: inline-block; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 3px 10px; background: var(--sky-soft); color: var(--sky-text); margin-bottom: 12px; }
 .tag.live { background: var(--amber-soft); color: var(--amber-text); }
 
@@ -534,12 +349,12 @@ html.app-view .top nav { display: none; }
 @media (max-width: 860px) {
   .hero { padding: 40px 0 64px; }
   .hero-grid { grid-template-columns: 1fr; gap: 36px; }
-  .steps, .vans, .two { grid-template-columns: 1fr; }
+  .steps, .vans { grid-template-columns: 1fr; }
   .top nav > a:not(.btn) { display: none; }
   .top nav { gap: 10px; }
 }
-/* Phones (the one-column layout) open like the app: the pill, one card (Log in / Create account
-   until the visitor signs in, then Book your trip: site.js), then the store badges side by side.
+/* Phones (the one-column layout) open like the app: the pill, one card (Book your
+   transport), then the store badges side by side.
    The headline and the lead are for the wide layout; the headline stays for screen readers. */
 @media (max-width: 860px) {
   .hero { padding: 22px 0 48px; }
@@ -718,11 +533,7 @@ html.app-view .top nav { display: none; }
   .card-head { padding: 16px 18px; }
   .acct-body { padding-left: 18px; padding-right: 18px; }
   .book-foot { padding: 14px 18px 18px; }
-  .acct-legal { padding: 12px 20px 18px; }
   .acct .pane.tv { left: -18px; right: -18px; padding-left: 18px; padding-right: 18px; }
-  .sso-btn { font-size: 16px; padding: 0 46px; }
-  .sso-btn svg { left: 16px; }
-  .book .total { display: none; } /* the chosen van and Pay show the price; the price step stays within the card */
 }
 
 /* Small phones: logo only, compact language button, so Join Transporters and Log in both fit */
@@ -745,7 +556,7 @@ html.app-view .top nav { display: none; }
 @media (max-width: 1100px) { .top nav .login .long { display: none; } .top nav .login .short { display: inline; } }
 
 /* The first visit's language card (site.js, "language card"): a white veil that softens the page,
-   and a light card in the middle with the ten languages. html.lgated keeps the page still under it. */
+   and a light card in the middle with the seven languages. html.lgated keeps the page still under it. */
 html.lgated { overflow: hidden; }
 .lgate { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(255, 255, 255, .76); backdrop-filter: blur(6px) saturate(120%); -webkit-backdrop-filter: blur(6px) saturate(120%); color-scheme: light; animation: lgate-in .3s ease-out both; }
 .lgate.out { pointer-events: none; }
@@ -774,13 +585,9 @@ html.lgated { overflow: hidden; }
   html { scroll-behavior: auto; }
   .backdrop svg, .backdrop.net-on svg, .lang summary .earth, .btn.shiny::after { animation: none; }
   .backdrop .scan { display: none; }
-  .q, .progress span, .kinds::before { transition: none; }
-  .acct.fresh .me-ava .ok { animation: none; }
+  .q, .progress span { transition: none; }
   .book .back-btn, .tabbar .chip { transition: none; }
 }
-
-/* The booking card's "I have read the Terms ... and agree" box, right above Pay (batch 19). */
-.book-foot .agree { margin: 0 0 14px; font-size: 14px; line-height: 1.45; }
 
 /* ---------------------------------------------------------------- Car2Door's own parts
    The car (D42a a), the three prices (D9), the company proof footer (plans/trust), the Join page's

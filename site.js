@@ -10,7 +10,7 @@
  * Panels, like the client app: the app's menu (New transport, My transports, Profile) floats at
  * the bottom, and Join Transporters, the legal pages and Help slide in as
  * a panel over the page (on computers a frame on the right, on phones the whole screen under the
- * header); their steps slide sideways inside it. The panel is the account card: Join
+ * header); their steps slide sideways inside it. The panel's views: Join
  * Transporters (#join), the legal pages (#terms, ...) and Help. The one sign-in is the client
  * app's at /book: signed out, Log in / Create account (the header button, Profile in the menu, a
  * #login link) is its Log in inside the home page's booking card (D114, frameLogin), and My
@@ -74,6 +74,7 @@ try {
   // which each load deletes. Never the project's key, whatever supabase_url says: that one is
   // /book's, and deleting it would sign every visitor out of /book (check.mjs §10).
   var STORE = 'sb-preview-auth-token';
+  var SEND_MS = 20000; // Join's Send waits this long for an answer (submit)
   var NAME = 'car2door-name', DRAFT = 'car2door-join-draft', DRAFT_AT = 'car2door-join-draft-at', DRAFT_DAYS = 7;
   var REF = 'car2door-referral'; // a Share & Earn invite code, same key as the apps
   // Share & Earn on the site (E14.1: off). build.py writes it from its own REFERRALS on every build.
@@ -94,13 +95,13 @@ try {
   // name@domain.tld, with no empty parts (no '..', no dot at either end).
   var EMAIL_RE = /^[^@\s.]+(?:\.[^@\s.]+)*@[^@\s.]+(?:\.[^@\s.]+)+$/;
   // The longest text the database takes in each column the forms write, so nobody types past it:
-  // profiles (Create account's name) and transporter_applications (Join Transporters), as the apps.
+  // transporter_applications (Join Transporters), as the apps.
   var TEXT_MAX = {
     full_name: 120, phone: 30,
     company_name: 200, reg_number: 40, vat_number: 40, email: 200
   };
   var EASE = 'cubic-bezier(.22, .8, .24, 1)';
-  // The other eleven languages, each at /<code>/ (D6, D1a; site/src/build.py LANGS, site/src/check.mjs compares).
+  // The other six languages, each at /<code>/ (D6, D1a, D62; site/src/build.py LANGS, site/src/check.mjs compares).
   var LANGS = 'ro|pl|bg|hu|lt|lv';
   // Phones: the one-column layout (landing.css). The home page opens on Log in / Create account
   // there. The Transporters buttons keep /join (Join Transporters) everywhere; with DRIVER_APP.phones
@@ -161,29 +162,17 @@ try {
     else { el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); }
   }
 
-  // The box eases from height h0 to its new one (the home page's spot on phones, where the
-  // account card stands alone before signing in and is shorter than Book your trip).
-  function fit(box, h0, o) {
-    var h1 = box.offsetHeight;
-    if (h0 == null || Math.abs(h1 - h0) < 2 || !moves() || calm()) return null;
-    return box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], o || { duration: 460, easing: EASE });
-  }
-
-  // Two children of one grid cell (the Book and Account cards, the account card's steps):
-  // the old one slides out to the left while the new one comes in from the right (dir 1),
-  // or the other way (dir -1). Both keep the cell's size, so nothing around them jumps.
-  // With h0 (a cell that takes the height of what it shows: the account card standing alone on
-  // a phone), the old one is lifted out of the flow and the cell eases from h0 to the new height.
-  function swap(box, from, to, dir, instant, done, h0) {
+  // Two children of one grid cell (the panel's views): the old one slides out to the left while the
+  // new one comes in from the right (dir 1), or the other way (dir -1). Both keep the cell's size,
+  // so nothing around them jumps.
+  function swap(box, from, to, dir, instant) {
     if (box._end) box._end();
     setOn(to, true);
     box._front = to;
     relayoutMap();
     if (!from || from === to) return;
-    if (instant || !moves()) { setOn(from, false); if (done) done(); return; }
-    var c = calm(), o = { duration: c ? 200 : 460, easing: EASE }, x = dir * 100, lift = h0 != null && !c, fs = from.style;
-    if (lift) { fs.position = 'absolute'; fs.top = fs.left = fs.right = '0'; box.classList.add('fitting'); }
-    var h = lift ? fit(box, h0, o) : null;
+    if (instant || !moves()) { setOn(from, false); return; }
+    var c = calm(), o = { duration: c ? 200 : 460, easing: EASE }, x = dir * 100;
     var a = from.animate(c ? [{ opacity: 1 }, { opacity: 0 }]
       : [{ transform: 'none', opacity: 1 }, { transform: 'translateX(' + -x + '%)', opacity: 0 }], o);
     var b = to.animate(c ? [{ opacity: 0 }, { opacity: 1 }]
@@ -192,11 +181,8 @@ try {
     var end = function () {
       if (box._end !== end) return;
       box._end = null; a.cancel(); b.cancel();
-      if (h) h.cancel();
-      if (lift) { fs.position = fs.top = fs.left = fs.right = ''; box.classList.remove('fitting'); }
       box.classList.remove('sliding');
       setOn(from, false);
-      if (done) done();
       relayoutMap();
     };
     box._end = end;
@@ -207,7 +193,7 @@ try {
   // away while the next one slides in. y is where to scroll to (a number, or a function
   // run once the next screen is in place).
   var stage, screen, page, slideEnd = null;
-  function slideScreen(from, to, dir, y, after) {
+  function slideScreen(from, to, dir, y) {
     if (slideEnd) slideEnd();
     if (from === to) return;
     var top = from.getBoundingClientRect().top, a = null, b = null;
@@ -221,7 +207,6 @@ try {
       from.classList.remove('leaving');
       from.style.top = '';
       if (from !== screen && from.parentNode) from.parentNode.removeChild(from);
-      if (after) after();
       relayoutMap();
     };
     slideEnd = end;
@@ -251,7 +236,7 @@ try {
 
   // ---------------------------------------------------------------- booking card (home)
 
-  // Icons the account card and the invite panel share.
+  // Icons the panel and the invite share.
   var IC = {
     ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
@@ -288,7 +273,6 @@ try {
     return {
       signIn: function () { if (up) tell('sign-in'); else ask = 'sign-in'; },
       // The rest of the page asks these of the card; the app in the frame keeps its own steps.
-      auth: noop, loginClosed: noop, forget: noop,
       pop: function () { return false; },
       query: function () { return ''; }
     };
@@ -580,8 +564,8 @@ try {
       a.consent = box.querySelector('[name=consent]').checked;
       if (!a.consent) return err('_', J.err_consent);
       if (busy) return;
-      if (form.elements.website.value) return done(); // bots fill the hidden field
-      busy = true;
+      if (form.elements.c2d_note.value) return done(); // bots fill the hidden field
+      busy = true; back.disabled = true;
       var btn = box.querySelector('.next'); btn.disabled = true; btn.classList.add('busy'); btn.textContent = J.sending;
       // One row in transporter_applications (insert only; docs/website.md lists its columns).
       var row = {
@@ -594,10 +578,16 @@ try {
         consented_at: new Date().toISOString()
       };
       // No invite code goes with it: transporters bringing transporters waits until after launch (D25).
-      joinFetch(API, { method: 'POST', headers: { apikey: JKEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) })
-        .then(function (r) { return r.ok ? 0 : r.status; })
-        .then(function (status) { if (status) throw new Error(status); done(); })
-        .catch(function () { busy = false; btn.disabled = false; btn.classList.remove('busy'); btn.textContent = J.submit; err('_', J.err_send); });
+      var stop = window.AbortController ? new AbortController() : null, late = setTimeout(function () { if (stop) stop.abort(); }, SEND_MS);
+      joinFetch(API, { method: 'POST', headers: { apikey: JKEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row), signal: stop ? stop.signal : undefined })
+        .then(function (r) { return r.status; }, function () { return 0; }) // 0: no answer (no connection, or SEND_MS over)
+        .then(function (status) {
+          clearTimeout(late);
+          busy = false; back.disabled = false;
+          if (status >= 200 && status < 300) return done();
+          btn.disabled = false; btn.classList.remove('busy'); btn.textContent = J.submit;
+          err('_', sendProblem(status, J));
+        });
     }
 
     function done() {
@@ -630,6 +620,10 @@ try {
     back.addEventListener('click', function () { if (i > 0) { i--; render(-1); } });
     render(0);
   }
+
+  // Why Join's Send didn't go through: the database's limits (limit_applications, HTTP 429: trying again at
+  // once can't work), no answer or a gateway's (the row may be saved all the same), or a refusal.
+  function sendProblem(status, J) { return status === 429 ? J.err_limit : !status || status >= 500 ? J.err_lost : J.err_send; }
 
   // Starts a page's module once, the first time it is shown. Scripts inside pages that
   // arrive through the router are run once too (pages here keep theirs in this file).
@@ -796,16 +790,14 @@ try {
     if (!b) return;
     var what = b.getAttribute('data-inv');
     if (what === 'close') { inv.hidden = true; return renderInvite(); }
-    // Get a price: Book your trip is right here. On phones the card is Log in / Create account
-    // until they sign in; someone new needs Create account.
+    // Get a price: Book your trip is right here.
     inv = { step: 'saved' };
     renderInvite();
-    var deck = deckOf(page), tab = deck && acct && acct.el.parentNode === deck && $('.tabs input[value=create]', acct.el);
-    if (tab && !tab.checked && !acct.used()) tab.click();
+    var deck = deckOf(page);
     if (deck) reveal(deck);
   }
 
-  // ---------------------------------------------------------------- Supabase Auth (REST)
+  // ---------------------------------------------------------------- the backend, and who is signed in
 
   function api(path, body, token) {
     var h = { apikey: KEY, 'Content-Type': 'application/json' };
@@ -822,6 +814,9 @@ try {
       });
     });
   }
+  // The site's own session: nothing writes one any more (the one sign-in is /book's), and each load
+  // deletes what an old visit kept (start). Read only by Share & Earn's code on the account
+  // (applyRef), which is off and has to take /book's session before it is switched on.
   function getSession() { var s = store.json(STORE); return s && s.access_token ? s : null; }
   // Signed in at /book: its session, read only (BOOK_STORE). Its name is the profile the app keeps
   // (car2door.profile), else the one given at sign-up.
@@ -830,67 +825,10 @@ try {
     var u = (s && s.user) || {}, p = store.json('car2door.profile'), m = u.user_metadata || {};
     return (p && p.id === u.id && p.full_name) || m.full_name || m.name || '';
   }
-  // Same shape as supabase-js v2, so the booking app at /book picks it up.
-  function setSession(s) {
-    if (!s || !s.access_token || !s.refresh_token) throw new Error('No session in the response');
-    var expiresIn = s.expires_in || 3600;
-    var keep = {
-      access_token: s.access_token, token_type: s.token_type || 'bearer', expires_in: expiresIn,
-      expires_at: s.expires_at || Math.round(Date.now() / 1000) + expiresIn, refresh_token: s.refresh_token, user: s.user || null
-    };
-    // Google's and Apple's own tokens (provider_token) are not kept: the site never uses them.
-    store.set(STORE, JSON.stringify(keep));
-    authChanged();
-    return keep;
-  }
-  function clearSession(instant) { store.del(STORE); store.del(NAME); authChanged(false, instant); }
-  // One renewal per refresh token at a time: callers asking while one is on its way share it
-  // (Supabase would refuse the token used twice).
-  var renewing = null;
-  function renew(s) {
-    var rt = s.refresh_token;
-    if (renewing && renewing.rt === rt) return renewing.p;
-    var p = api('/auth/v1/token?grant_type=refresh_token', { refresh_token: rt });
-    renewing = { rt: rt, p: p };
-    var done = function () { if (renewing && renewing.p === p) renewing = null; };
-    p.then(done, done);
-    return p;
-  }
-  // Renews an expired (or nearly expired) session when a page opens. Its answer counts only for
-  // the session it started from: after Log out, or another sign-in, while it was on its way (a
-  // slow network), it neither brings the old account back nor signs the new one out.
-  function refresh() {
-    var s = getSession();
-    if (!s || !s.refresh_token || (s.expires_at && s.expires_at - Date.now() / 1000 > 60)) return Promise.resolve(s);
-    var rt = s.refresh_token;
-    var same = function () { var c = getSession(); return !!c && c.refresh_token === rt; };
-    return renew(s).then(function (n) { return same() ? setSession(n) : getSession(); }, function (e) {
-      // Signed out elsewhere. The page opened on Book your trip; a phone swaps to Log in at once.
-      if (same() && (e.status === 400 || e.status === 401 || e.status === 403)) clearSession(true);
-      return getSession();
-    });
-  }
-  function nameOf(s) {
-    var u = (s && s.user) || {}, m = u.user_metadata || {}, c = store.json(NAME);
-    return (c && c.id === u.id && c.n) || m.full_name || m.name || '';
-  }
   function firstName(n) { return String(n || '').trim().split(/\s+/)[0]; }
-  // People who signed up in the app keep their name in their profile, not in the login.
-  function fetchName(s) {
-    var u = s && s.user, c = store.json(NAME);
-    if (!u || !u.id || nameOf(s) || (c && c.id === u.id)) return;
-    sbFetch(SB + '/rest/v1/profiles?select=full_name&id=eq.' + encodeURIComponent(u.id), {
-      headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token }
-    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
-      if (!rows) return;
-      store.set(NAME, JSON.stringify({ id: u.id, n: (rows[0] && rows[0].full_name) || '' }));
-      authChanged();
-    }).catch(noop);
-  }
-
-  // Header button: "Log In / Create Account", or the first name once signed in. Then the
-  // account card, and which card the home page's spot shows (phones: Log in first).
-  function authChanged(chromeOnly, instant) {
+  // Header button: "Log In / Create Account", or the first name once signed in at /book. Then the
+  // open panel and the menu.
+  function authChanged(chromeOnly) {
     var s = bookSession(), b = $('.top .login');
     if (b) {
       if (b._orig == null) b._orig = b.innerHTML;
@@ -908,76 +846,38 @@ try {
     if (chromeOnly) return;
     if (s) applyRef();
     if (acct) acct.sync();
-    syncDeck(instant);
-    var bk = curBook();
-    if (bk) bk.auth();
+    syncTabs();
   }
 
-  // ---------------------------------------------------------------- account card
+  // ---------------------------------------------------------------- the panel's card
 
   var CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   var cards = 0;
 
-  function field(name, label, type, ac, ph, max) {
-    return '<label><small>' + esc(label) + '</small><input name="' + name + '" type="' + type + '" autocomplete="' + ac + '"'
-      + (max ? ' maxlength="' + max + '"' : '')
-      + (type === 'email' ? ' inputmode="email" autocapitalize="off" spellcheck="false"' : ' autocapitalize="words"')
-      + ' placeholder="' + esc(ph) + '"></label>';
-  }
-  // Google's multicolour G and the Apple logo, as their sign-in guidelines ask.
-  var GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true">'
-    + '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>'
-    + '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>'
-    + '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>'
-    + '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>'
-    + '</svg>';
-  var APPLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1ZM13.9 5c.7-.8 1.2-2 1-3.2-1 0-2.3.7-3 1.5-.7.8-1.2 1.9-1.1 3.1 1.2.1 2.3-.6 3.1-1.4Z"/></svg>';
-  // Google and Apple first, then the email (D94): each goes on in the app's Log in at /book, the
-  // one sign-in (sendCode, oauth below). Inside the Facebook, Instagram and TikTok apps' own
-  // browsers Google refuses every sign-in, so its button stays out there (the app's
-  // src/lib/web-oauth.ts IN_APP_BROWSER, the same pattern).
-  var IN_APP_BROWSER = /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|BytedanceWebview/;
-  var googleHere = !IN_APP_BROWSER.test(navigator.userAgent || '');
-  function authPane(tab) {
-    return '<div class="pane" data-pane="' + tab + '">'
-      + '<div class="sso">'
-      + (googleHere ? '<button type="button" class="sso-btn google" data-provider="google">' + GOOGLE + '<span>' + esc(T.google) + '</span></button>' : '')
-      + '<button type="button" class="sso-btn apple" data-provider="apple">' + APPLE + '<span>' + esc(T.apple) + '</span></button>'
-      + '</div>'
-      + '<div class="or" role="separator"><span>' + esc(T.or) + '</span></div>'
-      + '<form class="em" novalidate>'
-      + (tab === 'create' ? field('full_name', T.f_name, 'text', 'name', T.ph_name, TEXT_MAX.full_name) : '')
-      + field('email', T.f_email, 'email', 'email', T.ph_email)
-      + '<div class="msg" role="alert"></div>'
-      + '<button class="btn big go" type="submit">' + esc(T.send) + '</button>'
-      + '<p class="hint">' + esc(T.hint) + '</p>'
-      + '</form></div>';
-  }
-  // The panel's views by address, each a pane of the account card. #login is Log in / Create
-  // account; Profile's steps are #login/<step>. A legal page or Help stands on its own (#terms) or
-  // under Profile or Join Transporters (#login/terms, #join/terms), so the back arrow returns there.
-  // auth: signed out, Log in shows first. My transports, a transport, Profile and its steps and
-  // Feedback are the app's at /book (bookPath): the card has no pane of its own for them.
+  // The panel's views by address. #login is Log in / Create account, or Profile once signed in;
+  // Profile's steps are #login/<step>. A legal page or Help stands on its own (#terms) or under
+  // Profile or Join Transporters (#login/terms, #join/terms), so the back arrow returns there. My
+  // transports, a transport, Profile and its steps and Feedback are the app's at /book (bookPath) and
+  // Log in is the booking frame's (frameLogin): the card has a pane for the others only.
   var DOCS = ['terms', 'transporter-terms', 'privacy', 'cookies', 'delete-account'];
-  var PSTEPS = { details: 1, invoices: 1, invite: 1, delete: 1, language: 0, help: 0 }; // 1: needs an account
-  var AUTH = { login: 1, create: 1 };
+  var PSTEPS = { details: 1, invoices: 1, invite: 1, delete: 1, language: 1, help: 1 };
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; // a transport's id: #trips/<id> is /book/order/<id>
   function viewOf(h) {
     h = String(h || '');
     var p = h.slice(1).split('/'), a = p[0], b = p[1], x = b == null ? a : b;
     if (h.charAt(0) !== '#' || p.length > 2) return null;
-    if (a === 'trips') return b == null ? { pane: 'trips', auth: 1 } : UUID.test(b) ? { pane: 'trip', id: b, auth: 1 } : null;
+    if (a === 'trips') return b == null ? { pane: 'trips' } : UUID.test(b) ? { pane: 'trip', id: b } : null;
     if (b != null && a !== 'login' && a !== 'join') return null;
-    if (b == null && a === 'login') return { pane: 'me', auth: 1 };
-    if (b == null && a === 'join') return { pane: 'join', auth: 0 };
-    if (DOCS.indexOf(x) >= 0) return { pane: 'doc', doc: x, auth: 0 };
-    if (x === 'help') return { pane: 'help', auth: 0 };
-    if (x === 'report') return { pane: 'help', auth: 0 }; // a link to it is a mail (reportMail); an old address opens Help, which has it
-    if (x === 'feedback') return { pane: 'feedback', auth: 0 };
+    if (b == null && a === 'login') return { pane: 'me' };
+    if (b == null && a === 'join') return { pane: 'join' };
+    if (DOCS.indexOf(x) >= 0) return { pane: 'doc', doc: x };
+    if (x === 'help') return { pane: 'help' };
+    if (x === 'report') return { pane: 'help' }; // a link to it is a mail (reportMail); an old address opens Help, which has it
+    if (x === 'feedback') return { pane: 'feedback' };
     // No invite-code form any more (D193: a code comes by link or QR only); its old link opens Profile.
-    if (a === 'login' && x === 'invite') return { pane: 'me', auth: 1 };
-    if (a === 'login' && PSTEPS[x] != null) return { pane: x, auth: PSTEPS[x] };
+    if (a === 'login' && x === 'invite') return { pane: 'me' };
+    if (a === 'login' && PSTEPS[x]) return { pane: x };
     return null;
   }
   function depth(h) { return h ? h.split('/').length : 0; }
@@ -992,111 +892,33 @@ try {
   function Account() {
     var n = ++cards, el = d.createElement('section');
     el.className = 'card acct';
+    el.setAttribute('role', 'dialog');
     el.tabIndex = -1;
-    el.dataset.tab = 'login';
     el.setAttribute('aria-labelledby', 'acct-h' + n);
     el.innerHTML = '<div class="card-head">'
       + '<button type="button" class="back-btn" aria-label="' + esc(T.back) + '" title="' + esc(T.back) + '">' + CHEV + '</button>'
-      + '<span class="logo"><svg><use href="#mark"/></svg></span><h2 id="acct-h' + n + '">' + esc(T.acct_h) + '</h2>'
+      + '<span class="logo"><svg><use href="#mark"/></svg></span><h2 id="acct-h' + n + '"></h2>'
       + '<button type="button" class="x-btn" aria-label="' + esc(T.pn_close) + '" title="' + esc(T.pn_close) + '">' + CROSS + '</button></div>'
       + '<div class="acct-body">'
-      + '<div class="kinds tabs" role="radiogroup" aria-label="' + esc(T.acct_h) + '">'
-      + '<label><input type="radio" name="acct-tab' + n + '" value="login" checked><span>' + esc(T.tab_login) + '</span></label>'
-      + '<label><input type="radio" name="acct-tab' + n + '" value="create"><span>' + esc(T.tab_create) + '</span></label>'
-      + '</div>'
-      + '<div class="panes">' + authPane('login') + authPane('create')
-      + ['me', 'language', 'help', 'doc', 'join'].map(function (p) {
+      + '<div class="panes">'
+      + ['language', 'help', 'doc', 'join'].map(function (p) {
         return '<div class="pane tv" data-pane="' + p + '"></div>';
       }).join('')
-      + '</div></div>'
-      + '<p class="acct-legal">' + T.legal + '</p>';
+      + '</div></div>';
 
-    var P = {}, panes = $('.panes', el), cur = null, tab = 'login', h2 = $('h2', el);
+    var P = {}, panes = $('.panes', el), cur = null, h2 = $('h2', el);
     $$('.pane', el).forEach(function (p) { P[p.dataset.pane] = p; setOn(p, false); });
     h2.tabIndex = -1;
-    // The view shown: Log in (#login), Language or Help, Join Transporters or a legal page.
+    // The view shown: Language or Help, Join Transporters or a legal page.
     // Deeper views come in from the right, shallower ones from the left.
-    var view = '#login', shown = '';
+    var view = '', shown = '';
 
     function show(name, dir, instant) {
       var to = P[name];
       if (to === cur) return;
-      el.classList.toggle('is-me', !AUTH[name]);
-      var solo = el.parentNode && el.parentNode.classList.contains('solo'); // the card is as tall as its step
-      swap(panes, cur, to, dir, instant || !el.isConnected || el.classList.contains('off'), null, solo ? panes.offsetHeight : null);
+      swap(panes, cur, to, dir, instant || !el.isConnected);
       cur = to;
     }
-    function msg(pane, text, name, action) {
-      var m = $('.msg', pane);
-      m.className = 'msg' + (action === 'ok' ? ' ok' : '');
-      m.textContent = text || '';
-      if (action && action.label) {
-        var b = d.createElement('button');
-        b.type = 'button'; b.className = 'link'; b.textContent = action.label; b.onclick = action.fn;
-        m.appendChild(d.createTextNode(' '));
-        m.appendChild(b);
-      }
-      $$('[aria-invalid]', pane).forEach(function (i) { i.removeAttribute('aria-invalid'); });
-      var input = name && $('[name="' + name + '"]', pane);
-      if (input) { input.setAttribute('aria-invalid', 'true'); input.focus({ preventScroll: true }); }
-    }
-    function busy(btn, on, label) {
-      var target = $('span', btn) || btn;
-      if (on) {
-        if (btn._label == null) btn._label = target.textContent;
-        btn.disabled = true; btn.classList.add('busy');
-        if (label) target.textContent = label;
-      } else if (btn._label != null) {
-        btn.disabled = false; btn.classList.remove('busy');
-        target.textContent = btn._label; btn._label = null;
-      }
-    }
-
-    function setTab(t, instant) {
-      var dir = t === 'create' ? 1 : -1;
-      tab = t; el.dataset.tab = t;
-      $$('.tabs input', el).forEach(function (r) { r.checked = r.value === t; });
-      msg(P[t], '');
-      show(t, dir, instant);
-    }
-    $('.tabs', el).addEventListener('change', function (e) { if (e.target.name) setTab(e.target.value); });
-    // One email for both tabs.
-    el.addEventListener('input', function (e) {
-      if (e.target.name === 'email') $$('.em [name=email]', el).forEach(function (i) { if (i !== e.target) i.value = e.target.value; });
-    });
-
-    // Log in and Create account go on in the app at /book, the one sign-in: the card hands it the
-    // email, and the name for a new account, and the app sends the code and asks for it.
-    function sendCode(f) {
-      var pane = f.closest('.pane'), t = pane.dataset.pane, btn = $('.go', f);
-      var em = $('[name=email]', f).value.trim();
-      var nm = t === 'create' ? $('[name=full_name]', f).value.trim().replace(/\s+/g, ' ') : '';
-      if (t === 'create' && nm.length < 2) return msg(pane, T.err_name, 'full_name');
-      if (!EMAIL_RE.test(em)) return msg(pane, T.err_email, 'email');
-      if (btn.disabled) return;
-      msg(pane, '');
-      busy(btn, true, T.sending);
-      openBook('/book/sign-in', { signIn: { mode: t, email: em, name: nm } });
-    }
-    $$('form.em', el).forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); sendCode(f); }); });
-    // Google and Apple the same way (D94): the app's Log in goes on to their page at once, and they
-    // send the visitor back to it.
-    function oauth(b) {
-      var p = b.dataset.provider, pane = b.closest('.pane');
-      if (b.disabled) return;
-      msg(pane, '');
-      busy(b, true, fill(T.redirecting, { provider: p === 'apple' ? 'Apple' : 'Google' }));
-      openBook('/book/sign-in', { signIn: { mode: pane.dataset.pane, provider: p } });
-    }
-    $$('.sso-btn', el).forEach(function (b) { b.addEventListener('click', function () { oauth(b); }); });
-
-    // Tapping anything in the card stops the automatic slide back, so the card
-    // stays: its back arrow shows again (it is hidden during the welcome on a phone).
-    el.addEventListener('click', function (e) {
-      if (!(e.target.closest && e.target.closest('a, button'))) return;
-      cancelAutoClose();
-      if (loginOpen && !gated()) el.classList.remove('gate');
-    }, true);
     $('.back-btn', el).addEventListener('click', accountBack);
     $('.x-btn', el).addEventListener('click', function () { closeLogin({ ui: true }); });
 
@@ -1169,50 +991,31 @@ try {
     }
 
     function showView(instant) {
-      var v = viewOf(view), signed = !!getSession(), was = shown, name = v.pane;
-      if (v.auth && !signed) return;
+      var v = viewOf(view), was = shown, name = v.pane;
       if (name === 'language') language();
       else if (name === 'help') help();
       else if (name === 'doc') doc(v.doc);
       else if (name === 'join') join();
-      h2.textContent = name === 'me' ? T.pn_profile : name === 'join' ? T.pn_join
-        : name === 'doc' ? T[DOC_T[v.doc]] : T['pn_' + name];
+      h2.textContent = name === 'join' ? T.pn_join : name === 'doc' ? T[DOC_T[v.doc]] : T['pn_' + name];
       if (name === 'doc') docTitle();
       var dir = !was ? 1 : depth(view) !== depth(was) ? (depth(view) > depth(was) ? 1 : -1) : TAB_ORDER(view) < TAB_ORDER(was) ? -1 : 1;
       shown = view;
       show(name, dir, instant);
     }
-    function upArrow() {
-      var v = viewOf(view);
-      el.classList.toggle('has-up', !!parentOf(view) && !(v.auth && !getSession()));
-    }
-
     function sync(instant) {
-      var s = getSession(), v = viewOf(view);
-      if (!s) el.classList.remove('fresh');
-      if (s || !v.auth) showView(instant);
-      else { shown = ''; h2.textContent = T.acct_h; if (!cur || !AUTH[cur.dataset.pane]) show(tab, -1, instant); }
-      upArrow();
-    }
-
-    // Started on: another tab or step than Log in, or a field in use (the keyboard is up).
-    function used() {
-      var f = d.activeElement;
-      return cur !== P.login || (!!f && f !== el && el.contains(f) && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.type !== 'radio');
+      showView(instant);
+      el.classList.toggle('has-up', !!parentOf(view));
     }
 
     return {
-      el: el, lang: T.lang, sync: sync, used: used,
-      // Back from /book (the page kept by the browser): Log in's button is no longer on its way.
-      reset: function () { $$('form.em .go, .sso-btn', el).forEach(function (b) { busy(b, false); }); },
-      // Shows the view for a panel address (see viewOf). Signed out, Log in shows first where the
-      // view needs an account, and the view comes once signed in. The heading takes the focus when
-      // the card slides to another view.
+      el: el, lang: T.lang, sync: sync,
+      // Shows the view for a panel address (see viewOf). The heading takes the focus when the card
+      // slides to another view.
       route: function (h, instant) {
         var was = cur;
         view = h;
         sync(instant);
-        if (cur !== was && was && !AUTH[was.dataset.pane] && !instant && el.isConnected && !el.classList.contains('off')) h2.focus({ preventScroll: true });
+        if (cur !== was && was && !instant && el.isConnected) h2.focus({ preventScroll: true });
       }
     };
   }
@@ -1244,9 +1047,8 @@ try {
   // arrow always go up one view. Entries pushed for the panel also carry ac: how many entries
   // back it was closed, when that is known, so closing it takes them all away.
   //
-  // The panel is the account card in a frame over the page (.sheet): on computers on the right,
-  // on phones the whole screen under the header. On a phone before signing in, Log in stands in
-  // the home page's spot instead (like the app's first screen) until another view is opened.
+  // The panel is its card in a frame over the page (.sheet): on computers on the right, on phones the
+  // whole screen under the header.
 
   var loginOpen = false, sheet = null, scrim = null, tabbar = null;
   function acctHash(h) {
@@ -1255,12 +1057,11 @@ try {
   }
   function here(h) { return location.pathname + location.search + (h || ''); }
   function deckOf(p) { return p && $('.deck', p); }
+  var opener = null; // the link that opened the panel (onClick): the keyboard goes back to it
   function loginButton(on) { var b = $('.top .login'); if (b) b.classList.toggle('on', on); syncTabs(); }
   function closeLangMenus() { $$('details.lang[open]').forEach(function (x) { x.open = false; }); }
   function focusCard() { if (acct) acct.el.focus({ preventScroll: true }); }
   function inSheet() { return !!(acct && sheet && acct.el.parentNode === sheet); }
-  // Where the card is: the home page's spot, or the card itself in the panel.
-  function spot() { var p = acct.el.parentNode; return p && p.classList.contains('deck') ? p : acct.el; }
 
   function sheetBox() {
     if (!sheet) {
@@ -1276,11 +1077,20 @@ try {
     }
     return sheet;
   }
+  // The page behind the panel is out of reach of the keyboard and screen readers while it is open. The
+  // header and the menu stay in reach: they work with the panel open, so the panel is a dialog that
+  // isn't modal (no aria-modal). The language card shuts the page too (shutOut), whichever came first.
+  var behind = false;
+  function shutPage(on) {
+    behind = on;
+    if (behind || gate) stage.setAttribute('inert', ''); else stage.removeAttribute('inert');
+  }
   // Once the panel is in, a phone shows the night map behind it instead of the page (like the
   // app's screens); the page comes back as the panel starts to leave (panel-over, landing.css).
   function openSheet(instant) {
     var sh = sheetBox();
     if (sh._end) sh._end();
+    shutPage(true);
     if (!sh.hidden) return root.classList.add('panel-over');
     sh.hidden = scrim.hidden = false;
     if (instant || !moves()) return root.classList.add('panel-over');
@@ -1292,6 +1102,7 @@ try {
   function closeSheet(instant) {
     var sh = sheet;
     if (!sh || (sh.hidden && !sh._end)) return;
+    shutPage(false);
     root.classList.remove('panel-over');
     var a = null, b = null;
     var end = function () {
@@ -1300,7 +1111,6 @@ try {
       if (a) a.cancel();
       if (b) b.cancel();
       sh.hidden = scrim.hidden = true;
-      $$('.acct-copy', sh).forEach(function (x) { sh.removeChild(x); });
     };
     sh._end = end;
     if (instant || !moves()) return end();
@@ -1309,172 +1119,51 @@ try {
     b = scrim.animate([{ opacity: 1 }, { opacity: 0 }], o);
     a.onfinish = end;
   }
-  // The card goes into the panel. Coming from the home page's spot (a phone before signing in),
-  // it leaves a still copy there, so nothing under the panel moves.
+  // The card goes into the panel.
   function mountInSheet(instant) {
-    var a = account(), sh = sheetBox(), from = a.el.parentNode;
-    if (from !== sh) {
-      // A copy left by the last panel (still sliding away), or the card of the language before.
-      $$('.acct', sh).forEach(function (x) { sh.removeChild(x); });
-      if (from && from.classList.contains('deck')) leaveCopy(a.el);
-      else if (from) from.removeChild(a.el);
-      setOn(a.el, true);
-      a.el.classList.remove('gate');
+    var a = account(), sh = sheetBox();
+    if (a.el.parentNode !== sh) {
+      $$('.acct', sh).forEach(function (x) { sh.removeChild(x); }); // the card of the language before
       sh.appendChild(a.el);
     }
-    a.route(acctHash() || '#login', true);
+    a.route(acctHash(), true);
     openSheet(instant);
     syncTabs();
   }
 
-  function mountInDeck(deck, instant) {
-    var a = account(), copy = $('.acct-copy', deck);
-    if (deck._end) deck._end();
-    var from = a.el.parentNode;
-    if (from && from !== deck) { if (from === sheet) leaveCopy(a.el); else from.removeChild(a.el); } // the panel slides away with a copy
-    if (copy) { // back from the panel: in place of its still copy
-      setOn(a.el, true);
-      deck.replaceChild(a.el, copy);
-    } else if (from !== deck) {
-      setOn(a.el, false);
-      deck.appendChild(a.el);
-    }
-    a.route(acctHash() || '#login', true);
-    a.el.classList.toggle('gate', gated());
-    if (deck._front === a.el) return;
-    swap(deck, $('.book', deck), a.el, 1, instant, function () {
-      if (deck._front === a.el && gated()) setSolo(deck, true, instant);
-    });
-  }
-  // A still copy of the card where it was (the home page's spot while the card is in the panel,
-  // or the panel while it slides away after the card went back to the spot).
-  function leaveCopy(el) {
-    if (!el.isConnected) return;
-    var c = el.cloneNode(true);
-    $$('[id], [name]', c).forEach(function (x) { x.removeAttribute('id'); x.removeAttribute('name'); });
-    c.classList.add('acct-copy');
-    c.setAttribute('inert', '');
-    c.setAttribute('aria-hidden', 'true');
-    el.parentNode.replaceChild(c, el);
-  }
-  // Signed in while the card was in the panel: the home page's spot gets Book your trip back.
-  function restoreBook(deck) {
-    var copy = $('.acct-copy', deck), book = $('.book', deck);
-    if (deck._end) deck._end();
-    if (copy) deck.removeChild(copy);
-    deck.classList.remove('solo');
-    setOn(book, true);
-    deck._front = book;
-    relayoutMap();
-  }
-  // Book your trip comes back into the home page's spot. Once the account card has slid away it
-  // leaves the spot, so the booking card keeps its own height. On phones, after signing in on
-  // the card that stood alone there, Book your trip comes next (from the right) and the spot
-  // grows to it.
-  function toBook(deck, instant) {
-    var a = acct;
-    if (deck._end) deck._end();
-    var solo = deck.classList.contains('solo');
-    a.el.classList.remove('gate');
-    swap(deck, a.el, $('.book', deck), solo ? 1 : -1, instant, function () {
-      deck.classList.remove('solo');
-      if (!loginOpen && a.el.parentNode === deck) deck.removeChild(a.el);
-    }, solo ? deck.offsetHeight : null);
-  }
-  // Phones before signing in: the account card alone in the spot, at its own height.
-  function setSolo(deck, on, instant) {
-    if (deck.classList.contains('solo') === on) return;
-    var h0 = deck.offsetHeight;
-    deck.classList.toggle('solo', on);
-    if (!instant) fit(deck, h0);
-    relayoutMap();
-  }
-  // Signed out on a phone, the home page showed Log in / Create account first, like the app. No
-  // more (D114): Book your transport is /book's frame in every language, the questions come first and
-  // its own Log in at Book, inside the card; the menu shows on every page.
-  function gated() { return false; }
-  // Puts the right card in the home page's spot: the account card while a phone visitor hasn't
-  // signed in (or is being welcomed there), else Book your trip. Run when the page is shown,
-  // when the session changes and when the window crosses the phone width. While the card is in
-  // the panel the spot waits (closeLogin puts it right).
-  function syncDeck(instant) {
-    var deck = deckOf(page);
-    syncTabs();
-    if (!deck || inSheet()) return;
-    var g = gated();
-    if (g && !(acct && deck._front === acct.el)) mountInDeck(deck, instant);
-    var a = acct;
-    if (!a || deck._front !== a.el) return;
-    var fresh = a.el.classList.contains('fresh') && !!getSession(), solo = deck.classList.contains('solo'), h = acctHash();
-    if (!g && !loginOpen) {
-      if (fresh) loginOpen = true; // just signed in on it: the welcome shows, then signedIn() moves on to Book your trip
-      else if (bookSession() || !a.used()) { loginButton(false); return toBook(deck, instant); }
-      else { // the layout widened (a phone turned sideways) mid sign-in: it moves into the panel
-        loginOpen = true;
-        history.replaceState(history.state, '', here('#login'));
-        mountInSheet(true);
-        return restoreBook(deck);
-      }
-    }
-    // No back arrow during the welcome either: it moves on by itself. Signed in on the way to My
-    // trips, the card takes the spot's full height at once (the list scrolls inside it).
-    var alone = g || (fresh && solo && (!h || h === '#login'));
-    a.el.classList.toggle('gate', alone);
-    if (!deck._end) setSolo(deck, alone, instant);
-    loginButton(true);
-  }
-  // The home page's booking card comes back when the page is shown again.
-  function resetDeck(p) {
-    var deck = deckOf(p);
-    if (!deck) return;
-    if (deck._end) deck._end();
-    $$('.acct', deck).forEach(function (x) { x.classList.remove('gate'); deck.removeChild(x); });
-    deck.classList.remove('solo');
-    setOn($('.book', deck), true);
-    deck._front = null;
-  }
   // Scrolls the home page's card spot into view (phones show it below the headline).
-  // instant: when the page opens on the card (a #login link).
-  function reveal(el, instant) {
+  function reveal(el) {
     var r = el.getBoundingClientRect(), top = headerH(), y = window.scrollY + r.top - top - 12;
-    if (r.top < top || r.top > window.innerHeight * 0.45) {
-      if (instant) jump(y);
-      else window.scrollTo({ top: y, behavior: calm() ? 'auto' : 'smooth' });
-    }
+    if (r.top < top || r.top > window.innerHeight * 0.45) window.scrollTo({ top: y, behavior: calm() ? 'auto' : 'smooth' });
   }
 
   // Signed out, Log in / Create account (#login: the header button, Profile in the menu, a link)
   // is the booking frame's own Log in, inside the home page's card (D114): true when it took the
   // view. The address loses its #login, an open panel closes and the card comes into view; from
-  // another page it goes home first, where #login comes here again.
+  // another page it goes home first, where #login comes here again. #login/invite, an old address
+  // (viewOf), is Profile, so Log in too.
   function frameLogin(h) {
-    if (h !== '#login' || bookSession() || getSession()) return false;
+    if (h === '#login/invite') h = '#login';
+    if (h !== '#login' || bookSession()) return false;
     var deck = deckOf(page), book = deck && $('.book', deck), bk = book && book._bk;
     if (!bk || !bk.signIn) {
       if (routing) navigate(T.home + '#login', { push: true, dir: -1 }); else location.assign(T.home + '#login');
       return true;
     }
-    if (acctHash() === '#login') history.replaceState(Object.assign({}, history.state, { au: null, ac: null }), '', here());
+    if (acctHash() === '#login' || acctHash() === '#login/invite') history.replaceState(Object.assign({}, history.state, { au: null, ac: null }), '', here());
     if (loginOpen) closeLogin({ ui: true, focus: false });
     reveal(book);
     bk.signIn();
     return true;
   }
 
-  // The panel on a view (Profile, or Log in, unless o.view says otherwise). On a phone before
-  // signing in, a view that needs an account shows Log in in the home page's spot.
+  // The panel on a view; Log in, Profile and the other views that are the app's go there instead.
   function openLogin(o) {
     o = o || {};
-    var deck = deckOf(page), h = o.view || '#login', v = viewOf(h);
+    var h = o.view || '#login';
     if (frameLogin(h)) return;
     if (bookPath(h)) return openBook(bookPath(h), { replace: o.fromUrl });
     if (loginOpen) return o.fromUrl ? routeView(h) : goAccount(h);
-    var inDeck = !!deck && gated() && v.auth && !inSheet();
-    if (inDeck && !o.fromUrl && h === '#login') { // phones: the card is already there, Log in first
-      syncDeck(true);
-      reveal(deck, o.instant);
-      return focusCard();
-    }
     if (!o.fromUrl && acctHash() !== h) {
       if (o.replace) history.replaceState(Object.assign({}, history.state, { au: null, ac: null }), '', here(h));
       else pushViews('', h);
@@ -1482,10 +1171,7 @@ try {
     loginOpen = true;
     loginButton(true);
     closeLangMenus();
-    if (inDeck) {
-      mountInDeck(deck, o.instant);
-      reveal(deck, o.instant);
-    } else mountInSheet(o.instant);
+    mountInSheet(o.instant);
     focusCard();
   }
   // Pushes the history entries for the views from `from` (a view above h, or none) down to h.
@@ -1500,7 +1186,7 @@ try {
   }
   // The views that need an account are the app's at /book, its one sign-in: My trips, a trip,
   // Profile and its steps open there (signed out, the app shows its Log in first), and so does
-  // Feedback (Profile's Feedback). #login is the account card's Log in until then.
+  // Feedback (Profile's Feedback). #login is the booking frame's Log in until then (frameLogin).
   var BOOK_VIEWS = { trips: 'trips', me: 'profile', details: 'edit-profile', invoices: 'invoices', invite: 'profile', delete: 'profile', feedback: 'profile' };
   function bookPath(h) {
     var v = viewOf(h);
@@ -1508,16 +1194,11 @@ try {
     return '/book/' + (v.pane === 'trip' ? 'order/' + v.id : BOOK_VIEWS[v.pane]);
   }
   // Leaves for the app at /book, with a trip typed on the booking card (the app keeps it through
-  // its Log in: src/lib/booking-link.ts). signIn: the account card's email (and name), for the
-  // app's Log in to send the code to (takeSignIn there). replace: the address held a view of the
+  // its Log in: src/lib/booking-link.ts). replace: the address held a view of the
   // site's own (typed, an old link, Back onto it), so Back from the app skips it instead of coming
   // here to be sent on again.
   function openBook(path, o) {
     o = o || {};
-    if (o.signIn) {
-      try { sessionStorage.setItem('car2door.sign-in', JSON.stringify(Object.assign({ at: Date.now() }, o.signIn))); } catch (e) {}
-    }
-    cancelAutoClose();
     var bk = curBook(), url = path + ((bk && bk.query()) || '');
     if (o.replace) location.replace(url); else location.assign(url);
   }
@@ -1529,11 +1210,9 @@ try {
     var body = asks.join('\r\n\r\n\r\n') + '\r\n\r\n\r\n' + T.pn_rep_faith + '\r\n';
     return 'mailto:support@car2door.eu?subject=' + encodeURIComponent(T.pn_report) + '&body=' + encodeURIComponent(body);
   }
-  // Shows a view in the panel; a view opened from the card in the home page's spot moves it
-  // into the panel (a phone before signing in keeps Log in there).
+  // Shows a view in the panel.
   function routeView(h) {
-    var deck = deckOf(page);
-    if (!inSheet() && !(deck && acct && acct.el.parentNode === deck && gated() && viewOf(h).auth)) return mountInSheet();
+    if (!inSheet()) return mountInSheet();
     acct.route(h);
     syncTabs();
   }
@@ -1550,39 +1229,40 @@ try {
       else history.replaceState(Object.assign({}, st, { au: parentOf(h) && parentOf(h) === parentOf(now) ? st.au : null }), '', here(h));
     }
     routeView(h);
-    if (!inSheet()) reveal(spot());
   }
   // The back arrow: up one view (a trip to My trips, a Profile step to Profile); from a view at
-  // the top, or from Log in, the panel closes.
+  // the top the panel closes.
   function accountBack() {
     var now = acctHash(), up = parentOf(now), st = history.state || {};
-    if (!up || (viewOf(now).auth && !getSession())) return closeLogin({ ui: true });
+    if (!up) return closeLogin({ ui: true });
     if (routing && st.au) return history.back(); // popstate shows the view above
     goAccount(up);
   }
-  // The header button: Log In / Create Account opens the card's Log in; the first name, once
-  // signed in at /book, the app's Profile (bookPath). From any other view it goes to Log in, and
-  // when the panel already shows that, it closes it. A double click opens it once; a card scrolled out of sight is brought back instead.
+  // The header button: Log In / Create Account opens the booking frame's Log in (frameLogin); the
+  // first name, once signed in at /book, the app's Profile (bookPath). A double click counts once.
   var tapAt = 0;
   function accountButton() {
     var quick = Date.now() - tapAt < 600;
     tapAt = Date.now();
     if (!loginOpen) return openLogin();
     if (quick) return;
-    if (acctHash() && acctHash() !== '#login') return goAccount('#login');
-    if (!inSheet()) {
-      var r = acct.el.getBoundingClientRect();
-      if (r.bottom < headerH() + 80 || r.top > window.innerHeight - 80) { reveal(spot()); return focusCard(); }
-    }
-    closeLogin({ ui: true });
+    goAccount('#login');
   }
 
   function closeLogin(o) {
     o = o || {};
     if (!loginOpen) return;
-    cancelAutoClose();
-    // Escape, the back arrow or the header button: keyboard focus goes back to the header button.
-    if (o.ui && o.focus !== false) { var b = $('.top .login'); if (b) b.focus({ preventScroll: true }); }
+    if (o.ui) { // before the focus moves: the page is in reach and in sight again; closing by Back (below) ends in closeSheet
+      shutPage(false);
+      root.classList.remove('panel-over');
+    }
+    // Escape, the back arrow or the close button: keyboard focus goes back to the link that opened the
+    // panel, else (an address, a link that is gone) to the header button.
+    if (o.ui && o.focus !== false) {
+      var b = opener && opener.isConnected ? opener : $('.top .login');
+      if (b) b.focus({ preventScroll: true });
+    }
+    opener = null;
     if (o.ui && acctHash()) {
       var st = history.state || {};
       if (routing && st.ac > 0) { history.go(-st.ac); return; } // popstate closes it, so Back doesn't reopen it
@@ -1590,17 +1270,7 @@ try {
     }
     loginOpen = false;
     loginButton(false);
-    var a = acct, deck = deckOf(page);
-    if (a && inSheet()) {
-      closeSheet(o.instant);
-      if (deck && gated()) mountInDeck(deck, true); // a phone before signing in: Log in in the spot again
-      else if (deck && $('.acct-copy', deck)) restoreBook(deck);
-    } else if (a && deck && a.el.parentNode === deck) {
-      if (gated()) syncDeck(o.instant); else toBook(deck, o.instant); // phones stay on the card until signed in
-    }
-    if (a) setTimeout(function () { if (!loginOpen) a.el.classList.remove('fresh'); }, 600);
-    var bk = curBook();
-    if (bk) bk.loginClosed();
+    if (inSheet()) closeSheet(o.instant);
   }
 
   // The URL changed (Back, Forward, a typed #hash): the panel follows it.
@@ -1613,17 +1283,11 @@ try {
     else if (h) routeView(h);
   }
 
-  // The panel's slide back after a sign-in on the card, which no longer starts (the sign-in is
-  // /book's); tapping anything in the card, or leaving the page, cancels it.
-  var autoClose = 0;
-  function cancelAutoClose() { clearTimeout(autoClose); autoClose = 0; }
-
   // ---------------------------------------------------------------- the app's menu
   //
   // New trip, My trips and Profile, as in the client app (a floating bar, the open one in gold).
   // New trip is Book your trip on the home page; the others open the app at /book (Profile is the
-  // card's Log in until then). Phones show it once
-  // signed in, like the app (before, Log in is the first screen).
+  // booking frame's Log in until then).
   var TABS = [
     ['new', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 7.5v9M7.5 12h9" stroke="#0A1122" stroke-width="2.2" stroke-linecap="round"/></svg>'],
@@ -1636,7 +1300,7 @@ try {
     if (!tabbar) return;
     if (tabbar._lang !== T.lang) {
       tabbar._lang = T.lang;
-      tabbar.setAttribute('aria-label', T.pn_profile);
+      tabbar.setAttribute('aria-label', T.pn_menu);
       var href = { new: T.home, trips: '#trips', me: '#login' }, label = { new: T.pn_new, trips: T.pn_trips, me: T.pn_profile };
       tabbar.innerHTML = TABS.map(function (t) {
         return '<a href="' + esc(href[t[0]]) + '" data-tab="' + t[0] + '"><span class="chip"><i class="o">' + t[1] + '</i><i class="f">' + t[2] + '</i></span>'
@@ -1649,13 +1313,12 @@ try {
       a.classList.toggle('on', x);
       if (x) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    tabbar.hidden = gated() || root.classList.contains('app-view');
+    tabbar.hidden = root.classList.contains('app-view');
     root.classList.toggle('has-tabs', !tabbar.hidden);
     clearCard();
   }
-  // On a computer the bar slides away while it would lie over the booking card (or the account
-  // card in its place), as when the home page opens on a screen up to about 900 px tall, and comes
-  // back once the card has scrolled clear of it. An open panel keeps it: the panel ends above it.
+  // On a computer the bar slides away while it would lie over the booking card, as when the home page opens on a
+  // screen up to about 900 px tall, and comes back once the card has scrolled clear of it. An open panel keeps it: the panel ends above it.
   // Phones keep it where it is (the pages leave room under their last line: .has-tabs #stage),
   // except over the booking frame (D114), whose Continue is at the card's foot.
   // The frame eases to each slide's height (BookFrame), so the card is judged by the height it is
@@ -1718,7 +1381,7 @@ try {
 
   function anchor(p, hash) { try { return p.querySelector(hash); } catch (e) { return null; } }
   function yOf(el) {
-    while (el.parentElement && !el.getClientRects().length) el = el.parentElement; // #book while the account card stands in for it
+    while (el.parentElement && !el.getClientRects().length) el = el.parentElement; // an anchor inside something hidden
     return Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerH() - 8);
   }
 
@@ -1827,7 +1490,7 @@ try {
   }
 
   function arrive(next, dir, hash, y) {
-    var from = screen, prev = page, open = acctHash(hash);
+    var from = screen, open = acctHash(hash);
     loginOpen = false;
     closeSheet(true); // a panel over the page that leaves goes with it
     loginButton(false);
@@ -1837,8 +1500,7 @@ try {
     syncAppView();
     syncTabs();
     if (!open && hash && !y) y = function () { var el = anchor(page, hash); return el ? yOf(el) : 0; };
-    syncDeck(true);
-    slideScreen(from, page, dir, y, function () { if (prev !== page) resetDeck(prev); });
+    slideScreen(from, page, dir, y);
     initPage(page, true);
     renderInvite();
     if (open) openLogin({ fromUrl: true, instant: true, view: open }); // Back or Forward onto an open panel, or a language picked in Profile
@@ -1851,9 +1513,16 @@ try {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target.closest && e.target.closest('a');
     if (!a) return;
+    if (a.classList.contains('skip')) { // Skip to content: the open panel, else the page's heading
+      e.preventDefault();
+      if (loginOpen && inSheet()) return focusCard();
+      a.blur();
+      focusPage(page);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
     var app = a.hasAttribute('data-driver-app') && driverStore();
     if (app) { // phones: the browser follows the link to the store (and it is /join again right after)
-      cancelAutoClose();
       var href = a.getAttribute('href');
       a.setAttribute('href', app);
       setTimeout(function () { a.setAttribute('href', href); });
@@ -1867,11 +1536,11 @@ try {
     if (a.hasAttribute('data-login')) { e.preventDefault(); accountButton(); return; }
     if (a.dataset.tab === 'new') { e.preventDefault(); newTrip(); return; }
     var u = sitePage(a);
-    if (!u) { cancelAutoClose(); return; } // leaving for /book or another site: nothing may pull us back
+    if (!u) return; // /book or another site: the browser goes there
     var pv = !samePage(u) && routing && panelOf(u);
-    if (pv) { e.preventDefault(); goAccount(pv); return; } // Join Transporters or a legal page: its panel
+    if (pv) { e.preventDefault(); if (!loginOpen) opener = a; goAccount(pv); return; } // Join Transporters or a legal page: its panel
     if (samePage(u)) { // this page
-      if (acctHash(u.hash)) { e.preventDefault(); goAccount(acctHash(u.hash)); return; } // a view of the account card
+      if (acctHash(u.hash)) { e.preventDefault(); if (!loginOpen) opener = a; goAccount(acctHash(u.hash)); return; } // a view of the panel
       if (!u.hash) {
         e.preventDefault();
         if (loginOpen) closeLogin({ ui: true, focus: false });
@@ -1889,7 +1558,7 @@ try {
       window.scrollTo({ top: y, behavior: calm() ? 'auto' : 'smooth' });
       return;
     }
-    if (!routing) { cancelAutoClose(); return; }
+    if (!routing) return;
     e.preventDefault();
     navigate(u.href, { push: true, dir: 1 });
   }
@@ -1931,7 +1600,7 @@ try {
 
   // Every visit: before anything else a visitor who is not signed in picks a language, like the
   // apps at each start (src/components/language-sheet.tsx). A card in the middle of the page,
-  // under it a white veil that softens the page; the twelve languages in their own words (the
+  // under it a white veil that softens the page; the seven languages in their own words (the
   // header's language menu: same order, flags and links), the kept choice first and highlighted
   // (else the browser's own), and the question in that language (T.gate_q). Nothing behind it
   // can be clicked, scrolled or reached with the keyboard, and Escape doesn't close it. The pick
@@ -2089,6 +1758,7 @@ try {
     gate.shut.forEach(function (x) { x.removeAttribute('inert'); });
     root.classList.remove('lgated');
     gate = null;
+    shutPage(behind); // a panel under the card still shuts the page
     var gone = function () { if (el.parentNode) el.parentNode.removeChild(el); };
     var a = d.activeElement;
     if (a && el.contains(a)) a.blur(); // the page (or its panel) takes the focus next
@@ -2144,8 +1814,8 @@ try {
     placeBar(); // aside from the start where the card lies under it, not sliding away as the page opens
     d.body.appendChild(tabbar);
     authChanged(true);
-    syncDeck(true);
-    refresh().then(function (s) { if (s) fetchName(s); startRef(); });
+    syncTabs();
+    startRef();
 
     if (acctHash()) openLogin({ fromUrl: true, instant: true, view: acctHash() });
     else if (st.y && !location.hash) jump(st.y);
@@ -2172,19 +1842,15 @@ try {
       }
     }
     window.addEventListener('hashchange', syncLogin);
-    d.addEventListener('submit', function (e) { if (!e.defaultPrevented) cancelAutoClose(); });
     window.addEventListener('pagehide', function () {
-      cancelAutoClose();
       try { history.replaceState(Object.assign({}, history.state, { y: window.scrollY }), ''); } catch (e) {}
     });
     window.addEventListener('pageshow', function (e) {
-      if (e.persisted && acct) acct.reset();
       if (e.persisted) authChanged(); // back from /book, signed in or out there
     });
     window.addEventListener('storage', function (e) { if (e.key === BOOK_STORE || e.key === 'car2door.profile' || e.key === null) authChanged(); });
-    // Turning a tablet or resizing the window across the phone width: the right card again.
-    var crossed = function () { syncDeck(true); };
-    if (PHONE.addEventListener) PHONE.addEventListener('change', crossed); else if (PHONE.addListener) PHONE.addListener(crossed);
+    // Turning a tablet or resizing the window across the phone width: the menu's place again.
+    if (PHONE.addEventListener) PHONE.addEventListener('change', syncTabs); else if (PHONE.addListener) PHONE.addListener(syncTabs);
 
     // The map dims a little as the page scrolls, so text over it stays easy to read.
     var bd = $('.backdrop'), raf = 0;
